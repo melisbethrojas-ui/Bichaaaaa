@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>¡Feliz cumpleaños, bichiss!</title>
+<style>
+  :root{
+    --bg-1: #0b1020;
+    --bg-2: #081627;
+    --card: rgba(255,255,255,0.06);
+    --accent: #ff6ea1;
+  }
+
+  html,body{
+    height:100%;
+    margin:0;
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: radial-gradient(circle at 10% 10%, rgba(255,200,240,0.02), transparent 10%),
+                linear-gradient(180deg,var(--bg-1),var(--bg-2));
+    color: white;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    overflow:hidden;
+  }
+
+  /* canvas ocupa todo el fondo */
+  canvas#fireworks {
+    position:fixed;
+    inset:0;
+    z-index:0;
+    display:block;
+  }
+
+  /* contenedor centrado */
+  .center {
+    position:relative;
+    z-index:5;
+    height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    box-sizing:border-box;
+  }
+
+  .card {
+    background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+    border-radius:18px;
+    padding:28px 26px;
+    text-align:center;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+    backdrop-filter: blur(6px) saturate(120%);
+    max-width:720px;
+    width:100%;
+  }
+
+  h1{
+    margin:0;
+    font-size:clamp(22px, 4vw, 34px);
+    line-height:1.1;
+  }
+
+  .emoji-line{
+    font-size:clamp(20px,6vw,40px);
+    margin:10px 0 18px;
+  }
+
+  p.lead{
+    margin:0;
+    font-size:clamp(16px,3.2vw,18px);
+    opacity:0.95;
+  }
+
+  .hearts{
+    margin-top:16px;
+    font-size:28px;
+    letter-spacing:6px;
+  }
+
+  /* botón para lanzar fuegos manualmente */
+  .controls{
+    margin-top:18px;
+    display:flex;
+    gap:10px;
+    justify-content:center;
+  }
+  .btn{
+    background:linear-gradient(90deg,#ff7fa6,#ffca7f);
+    border:none;
+    color:#111;
+    padding:10px 14px;
+    border-radius:12px;
+    font-weight:700;
+    cursor:pointer;
+    box-shadow:0 6px 18px rgba(255,130,160,0.15);
+  }
+
+  /* contenedor de flores (en la parte inferior) */
+  #flowers {
+    position:fixed;
+    left:0;
+    right:0;
+    bottom:0;
+    height:40vh;
+    pointer-events:none;
+    z-index:3;
+    overflow:hidden;
+  }
+
+  .flower {
+    position:absolute;
+    bottom:-10%;
+    transform-origin:50% 90%;
+    will-change: transform, opacity;
+    opacity:0;
+    animation: rise-and-grow 2.4s cubic-bezier(.2,.9,.3,1) forwards;
+    filter: drop-shadow(0 6px 10px rgba(0,0,0,0.45));
+  }
+
+  @keyframes rise-and-grow{
+    0%{
+      transform: translateY(18vh) scale(0.05) rotate(-10deg);
+      opacity:0;
+    }
+    40%{
+      opacity:1;
+    }
+    100%{
+      transform: translateY(0) scale(1) rotate(6deg);
+      opacity:1;
+    }
+  }
+
+  /* pequeños detalles responsivos */
+  @media (max-width:420px){
+    .card{ padding:20px; border-radius:14px; }
+    .hearts{ font-size:22px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="fireworks"></canvas>
+
+<div class="center">
+  <div class="card" role="main" aria-label="Mensaje de cumpleaños">
+    <div class="emoji-line">🌸🌸🌸 &nbsp; ❤️❤️❤️❤️❤️ &nbsp; 🌸🌸🌸</div>
+    <h1>¡Feliz cumpleaños, Bichaaaaaaa!</h1>
+    <p class="lead">Te quiero mucho aunque no te lo diga 💖🎉</p>
+    <div class="hearts">💖 💕 💘 🌹 🌸</div>
+        <div class="controls" aria-hidden="true">
+      <button id="burstBtn" class="btn">Lanzar fuegos 🎆</button>
+      <button id="flowerBtn" class="btn">Hacer crecer flores 🌼</button>
+    </div>
+    
+  </div>
+</div>
+
+<div id="flowers" aria-hidden="true"></div>
+
+<script>
+/* ---------------------------
+   FIREWORKS (canvas) - sencillo pero vistoso
+   --------------------------- */
+const canvas = document.getElementById('fireworks');
+const ctx = canvas.getContext('2d', { alpha: true });
+let W = canvas.width = innerWidth;
+let H = canvas.height = innerHeight;
+window.addEventListener('resize', () => {
+  W = canvas.width = innerWidth;
+  H = canvas.height = innerHeight;
+});
+
+/* partículas */
+class Particle {
+  constructor(x, y, color, vx, vy, life, size) {
+    this.x = x; this.y = y;
+    this.vx = vx; this.vy = vy;
+    this.color = color;
+    this.life = life;
+    this.size = size;
+    this.age = 0;
+  }
+  update(dt){
+    this.age += dt;
+    this.x += this.vx * dt;
+    this.y += this.vy * dt + 0.4 * dt * dt; // gravedad pequeña
+    this.vy += 0.02 * dt;
+  }
+  draw(ctx){
+    const t = Math.max(0, 1 - this.age/this.life);
+    ctx.globalAlpha = t;
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size * t, 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+
+/* gestiona estallidos */
+let particles = [];
+function random(min, max){ return Math.random()*(max-min)+min; }
+function fireworkBurst(x, y, hue, count=40){
+  for(let i=0;i<count;i++){
+    const angle = Math.random()*Math.PI*2;
+    const speed = random(1.2, 6.5);
+    const vx = Math.cos(angle) * speed;
+    const vy = Math.sin(angle) * speed;
+    const color = `hsl(${hue + random(-30,30)},80%,60%)`;
+    const life = random(40, 90);
+    const size = random(2, 5);
+    particles.push(new Particle(x, y, color, vx, vy, life, size));
+  }
+}
+
+/* animación y limpieza */
+let last = performance.now();
+function loop(now){
+  const dt = (now - last) * 0.06; // ajustar velocidad razonable
+  last = now;
+  // ligero borrado con alpha para efecto estela
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = "rgba(8,12,20,0.22)";
+  ctx.fillRect(0,0,W,H);
+
+  // actualizar y dibujar partículas
+  for(let i=particles.length-1;i>=0;i--){
+    const p = particles[i];
+    p.update(dt);
+    p.draw(ctx);
+    if(p.age > p.life) particles.splice(i,1);
+  }
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* lanzar fuegos automáticos y al hacer clic */
+function burstRandom(){
+  const x = random(0.15*W, 0.85*W);
+  const y = random(0.08*H, 0.5*H);
+  const hue = random(0,360);
+  fireworkBurst(x,y,hue, Math.floor(random(30,70)));
+}
+let autoInterval = setInterval(burstRandom, 1400);
+
+/* botones */
+document.getElementById('burstBtn').addEventListener('click', () => {
+  burstRandom();
+});
+
+/* tap en pantalla -> explotar donde toques */
+canvas.addEventListener('pointerdown', (ev) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = ev.clientX - rect.left;
+  const y = ev.clientY - rect.top;
+  const hue = random(0,360);
+  fireworkBurst(x,y,hue, 60);
+});
+
+/* ---------------------------
+   FLORES (SVG generadas) - crecen desde abajo
+   --------------------------- */
+
+const flowersContainer = document.getElementById('flowers');
+
+function makeFlowerSVG(size=80, petalColor="#FF9CCF", centerColor="#FFD86F"){
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox","0 0 100 100");
+  svg.setAttribute("width", size);
+  svg.setAttribute("height", size);
+  // pétalos (8)
+  for(let i=0;i<8;i++){
+    const petal = document.createElementNS(svgNS,"ellipse");
+    petal.setAttribute("cx","50");
+    petal.setAttribute("cy","23");
+    petal.setAttribute("rx","10");
+    petal.setAttribute("ry","20");
+    petal.setAttribute("fill",petalColor);
+    petal.setAttribute("transform",`rotate(${i*45} 50 50)`);
+    svg.appendChild(petal);
+  }
+  const center = document.createElementNS(svgNS,"circle");
+  center.setAttribute("cx","50");
+  center.setAttribute("cy","50");
+  center.setAttribute("r","12");
+  center.setAttribute("fill",centerColor);
+  svg.appendChild(center);
+  return svg;
+}
+
+/* crear una flor en posición aleatoria y hacerla crecer */
+function spawnFlower(){
+  const el = document.createElement('div');
+  const scale = random(0.7, 1.2);
+  const size = Math.round(40 * scale + random(0,60));
+  el.className = 'flower';
+  // posición horizontal aleatoria en 10%-90% ancho
+  const left = random(4, 96);
+  el.style.left = left + '%';
+
+  // variar la duración y delay
+  const dur = random(1.6, 2.8);
+  const delay = random(0, 1.6);
+  el.style.animationDuration = dur + 's';
+  el.style.animationDelay = delay + 's';
+  // rotación ligera
+  el.style.transform = `translateY(12vh) scale(0.05) rotate(${random(-20,20)}deg)`;
+
+  // diferentes colores
+  const petalColors = ["#FF9CCF","#FFB8A8","#C6F6D5","#FFD86F","#D0C8FF","#FFDEEA"];
+  const centerColors = ["#FFD86F","#FFB86B","#9FF7DA","#FFE9A8"];
+  const petal = petalColors[Math.floor(random(0,petalColors.length))];
+  const center = centerColors[Math.floor(random(0,centerColors.length))];
+  const svg = makeFlowerSVG(size, petal, center);
+  el.appendChild(svg);
+  flowersContainer.appendChild(el);
+
+  // remover después de un tiempo para no acumular DOM indefinidamente
+  setTimeout(()=> {
+    el.style.transition = 'opacity 0.8s ease, transform 1s ease';
+    el.style.opacity = 0;
+    el.style.transform += ' translateY(-6vh) scale(1.08)';
+    setTimeout(()=> el.remove(), 3000);
+  }, 7000 + Math.random()*5000);
+}
+
+/* botón para crear varias flores */
+document.getElementById('flowerBtn').addEventListener('click', () => {
+  for(let i=0;i<8;i++){
+    setTimeout(spawnFlower, i*160);
+  }
+});
+
+/* generar flores automáticamente en oleadas suaves */
+function flowerWave(){
+  const count = Math.floor(random(3,9));
+  for(let i=0;i<count;i++){
+    setTimeout(spawnFlower, i * random(90,280));
+  }
+}
+setInterval(flowerWave, 4200);
+
+/* primera oleada */
+setTimeout(flowerWave, 600);
+
+/* Accessibility: permite pausar efectos con tecla P */
+let paused = false;
+window.addEventListener('keydown', (e) => {
+  if(e.key.toLowerCase() === 'p'){ // p para pausar
+    paused = !paused;
+    if(paused){
+      clearInterval(autoInterval);
+      autoInterval = null;
+      canvas.style.filter = 'grayscale(0.3) blur(0.2px)';
+    } else {
+      if(!autoInterval) autoInterval = setInterval(burstRandom, 1400);
+      canvas.style.filter = '';
+    }
+  }
+});
+
+</script>
+</body>
+</html>

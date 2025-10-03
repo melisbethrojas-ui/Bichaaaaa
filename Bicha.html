@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>¡Feliz cumpleaños!</title>
+<style>
+  body {
+    margin:0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(180deg, #0b1020, #081627);
+    color: white;
+    overflow:hidden;
+  }
+
+  canvas#fireworks {
+    position:fixed;
+    inset:0;
+    z-index:0;
+    display:block;
+    background: rgba(0,0,0,0.2);
+  }
+
+  .center {
+    position:relative;
+    z-index:5;
+    height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:20px;
+    box-sizing:border-box;
+  }
+
+  .card {
+    background: rgba(255,255,255,0.1);
+    border-radius:18px;
+    padding:28px 26px;
+    max-width:600px;
+  }
+
+  h1 { margin:0 0 10px; }
+  .emoji-line { font-size:26px; margin:10px 0; }
+  .hearts { font-size:24px; margin-top:12px; }
+
+  .controls { margin-top:15px; }
+  .btn {
+    background:#ff7fa6;
+    border:none;
+    color:#111;
+    padding:8px 12px;
+    border-radius:10px;
+    font-weight:bold;
+    cursor:pointer;
+  }
+
+  #flowers {
+    position:fixed;
+    left:0; right:0; bottom:0;
+    height:40vh;
+    pointer-events:none;
+    z-index:3;
+    overflow:hidden;
+  }
+  .flower {
+    position:absolute;
+    bottom:-10%;
+    opacity:0;
+    animation: rise 2s ease forwards;
+  }
+  @keyframes rise {
+    0% { transform:translateY(20vh) scale(0.05); opacity:0; }
+    100% { transform:translateY(0) scale(1); opacity:1; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="fireworks"></canvas>
+
+<div class="center">
+  <div class="card">
+    <div class="emoji-line">🎉🌸💖🌸🎉</div>
+    <h1>¡Feliz cumpleaños, bicha!</h1>
+    <p>Te quiero mucho aunque no te lo diga 💕</p>
+    <div class="hearts">💖 💕 💘 🌹 🌸</div>
+
+  </div>
+</div>
+
+<div id="flowers"></div>
+
+<script>
+/* ---------------------------
+   FIREWORKS
+   --------------------------- */
+const canvas = document.getElementById('fireworks');
+const ctx = canvas.getContext('2d');
+let W = canvas.width = innerWidth;
+let H = canvas.height = innerHeight;
+window.addEventListener('resize', () => {
+  W = canvas.width = innerWidth;
+  H = canvas.height = innerHeight;
+});
+
+class Particle {
+  constructor(x,y,color,vx,vy,life,size){
+    this.x=x;this.y=y;this.color=color;
+    this.vx=vx;this.vy=vy;this.life=life;this.size=size;
+    this.age=0;
+  }
+  update(dt){
+    this.age+=dt;
+    this.x+=this.vx*dt;
+    this.y+=this.vy*dt + 0.3*dt*dt;
+    this.vy+=0.01*dt;
+  }
+  draw(ctx){
+    const t=Math.max(0,1-this.age/this.life);
+    ctx.globalAlpha=t;
+    ctx.fillStyle=this.color;
+    ctx.beginPath();
+    ctx.arc(this.x,this.y,this.size*t,0,Math.PI*2);
+    ctx.fill();
+  }
+}
+let particles=[];
+function random(min,max){ return Math.random()*(max-min)+min; }
+function firework(x,y,hue){
+  for(let i=0;i<50;i++){
+    const angle=Math.random()*Math.PI*2;
+    const speed=random(1.5,6);
+    const vx=Math.cos(angle)*speed;
+    const vy=Math.sin(angle)*speed;
+    const color=`hsl(${hue+random(-30,30)},80%,60%)`;
+    particles.push(new Particle(x,y,color,vx,vy,random(40,90),random(2,4)));
+  }
+}
+let last=performance.now();
+function loop(now){
+  const dt=(now-last)*0.06;
+  last=now;
+  ctx.fillStyle="rgba(0,0,0,0.2)";
+  ctx.fillRect(0,0,W,H);
+  for(let i=particles.length-1;i>=0;i--){
+    let p=particles[i];
+    p.update(dt);
+    p.draw(ctx);
+    if(p.age>p.life) particles.splice(i,1);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+function burstRandom(){
+  firework(random(0.2*W,0.8*W),random(0.2*H,0.6*H),random(0,360));
+}
+setInterval(burstRandom,1500);
+document.getElementById('burstBtn').onclick=burstRandom;
+canvas.onclick=(e)=>firework(e.clientX,e.clientY,random(0,360));
+
+/* ---------------------------
+   FLORES
+   --------------------------- */
+const flowers=document.getElementById('flowers');
+function spawnFlower(){
+  const el=document.createElement('div');
+  el.className='flower';
+  el.style.left=random(10,90)+'%';
+  el.innerHTML="🌸";
+  flowers.appendChild(el);
+  setTimeout(()=>el.remove(),4000);
+}
+document.getElementById('flowerBtn').onclick=()=>{
+  for(let i=0;i<6;i++) setTimeout(spawnFlower,i*200);
+};
+setInterval(()=>{for(let i=0;i<3;i++)setTimeout(spawnFlower,i*200)},4000);
+</script>
+</body>
+</html>
